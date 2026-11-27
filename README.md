@@ -52,11 +52,11 @@ The assessment involved Kali Linux, command-line reconnaissance utilities, PDF a
 | Wafw00f | Used to identify whether the target website was protected by a Web Application Firewall (WAF). |
 | cURL | Inspecting raw HTTP response headers for both HTTP and HTTPS. |
 | Nmap | Discovering open ports and identifying running services. |
-| Browser (Firefox) | Accessing the target website and examining its web pages and login forms. |
+| Browser (Firefox, Kali) | Accessing the target website, examining its web pages and login forms, and performing the SQL injection authentication bypass. |
+| Browser (macOS) | Re-accessing the patient portal to re-download the recovered PDFs directly to the host machine, for faster password recovery via the Networkwalks Password Cracker. |
 | ExifTool | Examining PDF document metadata. |
-| pdfinfo | Inspecting PDF properties and encryption information. |
-| qpdf | Removing password-based encryption from recovered PDF files. |
-| John the Ripper | Recovering PDF passwords during the assigned data extraction exercise. |
+| Networkwalks Hash Calculator / Password Cracker | Recovering the passwords protecting all three patient lab-report PDFs. |
+| qpdf | Removing password-based encryption from the recovered PDF files, to allow full metadata inspection via ExifTool. |
 | wget | Retrieving the exposed SQL database backup directly from the server. |
 | Claude | AI-assisted technical guidance, troubleshooting, interpretation of findings, and report documentation during the penetration testing exercise. |
 
@@ -126,7 +126,9 @@ All three PDFs were downloaded, completing the M1 objective.
 
 ### 5.2 M2 – Data Extraction
 
-ExifTool and pdfinfo confirmed all three PDFs used Standard V2.3 (128-bit RC4) encryption. John the Ripper (JTR_default_password.txt wordlist, 3,556 entries) recovered all three passwords:
+ExifTool confirmed all three PDFs used Standard V2.3 (128-bit RC4) encryption. To recover the passwords, the Networkwalks Hash Calculator / Password Cracker tool was used in place of a terminal-based cracking tool, as it offered faster recovery than running a cracker directly in the Kali terminal.
+
+To use this tool, the three PDFs first needed to be accessible on the local host machine (rather than only inside the Kali VM). The patient portal was therefore re-accessed — repeating the same SQL injection authentication bypass (`admin'-- -`) on `https://medirozahospital.com` — this time from a standard macOS browser rather than Kali's Firefox, and the three reports were re-downloaded directly to the host machine's Downloads/Documents folder. From there, the Networkwalks Password Cracker was used to recover all three passwords:
 
 | File | Patient |
 |---|---|
@@ -134,7 +136,9 @@ ExifTool and pdfinfo confirmed all three PDFs used Standard V2.3 (128-bit RC4) e
 | patient_report_2.pdf | P. Reddy (LR-2024-1192) | 
 | patient_report_3.pdf | E. Thompson (LR-2024-1205) | 
 
-All three passwords were weak, dictionary-guessable values. Once unlocked (via `qpdf --decrypt`), clinical content was reviewed: Dlamini's report flagged HIGH Platelet Count; Reddy's Lipid Profile flagged HIGH Total Cholesterol/LDL; Thompson's FBC flagged LOW Haemoglobin, Ferritin, and Vitamin D.
+All three passwords were weak, dictionary-guessable values. Each PDF was then opened directly using its recovered password to confirm access and review its clinical content: Dlamini's report flagged HIGH Platelet Count; Reddy's Lipid Profile flagged HIGH Total Cholesterol/LDL; Thompson's FBC flagged LOW Haemoglobin, Ferritin, and Vitamin D.
+
+Separately, back on the Kali machine, `qpdf --decrypt` was used to strip the encryption from each PDF (using the same recovered passwords) so that ExifTool could be run against fully unlocked copies and extract their complete internal metadata — this is what surfaced the Finding 3 lead described below.
 
 ### 5.3 M3 – Further Data Exposure
 
@@ -196,7 +200,7 @@ The exposed HR database backup (Finding 4) was rated **Critical** because it com
 
 During Week 4 of my Networkwalks Cybersecurity Internship, I completed a practical penetration-testing project against the simulated Mediroza General Hospital environment, covering reconnaissance, initial access, data extraction, further data exposure, and professional reporting.
 
-Reconnaissance (WHOIS, DNS, WhatWeb, Wafw00f, cURL, Nmap) established the target's hosting environment, confirmed HTTPS enforcement, identified an active LiteSpeed WAF, and mapped the open service footprint. During M1, I identified and exploited a SQL injection vulnerability in the patient authentication mechanism to bypass login entirely — despite the WAF being active — gaining admin-level access to three confidential patient pathology reports. During M2, I cracked all three reports' weak PDF passwords using John the Ripper, exposing their full clinical contents.
+Reconnaissance (WHOIS, DNS, WhatWeb, Wafw00f, cURL, Nmap) established the target's hosting environment, confirmed HTTPS enforcement, identified an active LiteSpeed WAF, and mapped the open service footprint. During M1, I identified and exploited a SQL injection vulnerability in the patient authentication mechanism to bypass login entirely — despite the WAF being active — gaining admin-level access to three confidential patient pathology reports. During M2, I cracked all three reports' weak PDF passwords using the Networkwalks Password Cracker, exposing their full clinical contents.
 
 During M3, metadata analysis of the unlocked PDFs uncovered an internal note referencing a legacy backup path, which led directly to a misconfigured, publicly accessible `/old/` directory containing a complete HR database backup — exposing the salaries, national ID numbers, and contact details of 30 staff members, along with the hospital's full shareholder ownership structure.
 
