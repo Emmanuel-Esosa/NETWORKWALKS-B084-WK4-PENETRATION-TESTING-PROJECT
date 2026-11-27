@@ -70,21 +70,26 @@ I began the assessment by conducting footprinting and reconnaissance against the
 
 I used several tools in Kali Linux, including WHOIS, NSLookup, WhatWeb, Wafw00f, cURL and Nmap. Each tool was used to examine a different aspect of the target's externally visible environment.
 
-**WHOIS** 
+**WHOIS**:
+
 I first used WHOIS to obtain publicly available domain registration information. The results showed that the domain was registered through NameCheap, Inc., while the registrant's details were redacted through a privacy protection service. No useful registrant information was obtained from the lookup.
 **NSLookup** 
 I then used NSLookup to resolve the target domain to its corresponding IP address. The query successfully returned an IP address, establishing the network address associated with the domain.
 
 **WhatWeb:**
+
 Next, I used WhatWeb to identify the technologies and server information associated with the website. The results identified HTML5 and LiteSpeed. I also observed differences in the HTTP responses, including a redirect from HTTP to HTTPS and varying responses when accessing the website. The root page returned a successful response, while another request returned a forbidden response.
 
-**Wafw00f**
+**Wafw00f**:
+
 I used Wafw00f to investigate whether the website was protected by a Web Application Firewall (WAF). The results identified a LiteSpeed WAF. This provided an indication of the security layer protecting the web application. However, the subsequent assessment showed that the presence of a WAF did not eliminate all application-level vulnerabilities.
 
-**cURL** 
+**cURL**:
+
 I used cURL with the -I option to inspect the website's HTTP response headers. The response identified LiteSpeed as the web server. I also observed that some recommended security headers, including Strict-Transport-Security, X-Frame-Options and Content-Security-Policy, were absent from the inspected response.
 
-**Nmap** 
+**Nmap**:
+
 Finally, I used Nmap with service detection to examine the target's externally accessible ports and identify the services running on them. The scan revealed several services associated with web hosting, email, DNS and file transfer. Service information also provided further insight into the hosting environment and its externally exposed network services.
 
 The reconnaissance findings provided an initial picture of the target's domain registration, DNS resolution, web technologies, WAF presence, HTTP security headers and exposed services. These observations helped establish the testing scope and informed the subsequent penetration-testing activities.
