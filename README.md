@@ -66,39 +66,28 @@ The assessment involved Kali Linux, command-line reconnaissance utilities, PDF a
 
 ### 4.1 Reconnaissance
 
-**WHOIS** — Domain registered via NameCheap, Inc. (created 14 Aug 2026), registrant fully redacted behind "Withheld for Privacy LLC." No useful OSINT obtained — expected and indicates good registrar-level privacy hygiene.
+I began the assessment by conducting footprinting and reconnaissance against the authorised target to gather information about its domain registration, DNS configuration, web technologies, security controls and externally accessible services.
 
-**NSLookup** — `medirozahospital.com` → `199.188.201.16`.
+I used several tools in Kali Linux, including WHOIS, NSLookup, WhatWeb, Wafw00f, cURL and Nmap. Each tool was used to examine a different aspect of the target's externally visible environment.
+
+**WHOIS** 
+I first used WHOIS to obtain publicly available domain registration information. The results showed that the domain was registered through NameCheap, Inc., while the registrant's details were redacted through a privacy protection service. No useful registrant information was obtained from the lookup.
+**NSLookup** 
+I then used NSLookup to resolve the target domain to its corresponding IP address. The query successfully returned an IP address, establishing the network address associated with the domain.
 
 **WhatWeb:**
-- `http://medirozahospital.com` → `301 Moved Permanently` → redirects to HTTPS (HTTP not served directly; HTTPS correctly enforced).
-- `https://medirozahospital.com` → `403 Forbidden`, `HTTPServer[LiteSpeed]`.
-- `https://medirozahospital.com/` → `200 OK`, `HTTPServer[openresty/1.31.1.1]`, headers include `cf-edge-cache`, `content-security-policy`, `referrer-policy`.
+Next, I used WhatWeb to identify the technologies and server information associated with the website. The results identified HTML5 and LiteSpeed. I also observed differences in the HTTP responses, including a redirect from HTTP to HTTPS and varying responses when accessing the website. The root page returned a successful response, while another request returned a forbidden response.
 
-Combined with the nmap results below, this indicates the site is hosted on shared hosting (`server274-1.web-hosting.com`) behind that provider's HAProxy load-balancer layer, with LiteSpeed as the actual application web server — a shared, non-isolated hosting environment.
+**Wafw00f**
+I used Wafw00f to investigate whether the website was protected by a Web Application Firewall (WAF). The results identified a LiteSpeed WAF. This provided an indication of the security layer protecting the web application. However, the subsequent assessment showed that the presence of a WAF did not eliminate all application-level vulnerabilities.
 
-**Wafw00f** — Site is behind a **LiteSpeed (LiteSpeed Technologies) WAF**. Notably, the SQL injection documented in Finding 1 was successfully exploited despite this WAF being active.
+**cURL** 
+I used cURL with the -I option to inspect the website's HTTP response headers. The response identified LiteSpeed as the web server. I also observed that some recommended security headers, including Strict-Transport-Security, X-Frame-Options and Content-Security-Policy, were absent from the inspected response.
 
-**cURL** — `HTTP/2 200`, `server: LiteSpeed`, `x-turbo-charged-by: LiteSpeed`. No `Strict-Transport-Security`, `X-Frame-Options`, or `Content-Security-Policy` headers present on this response.
+**Nmap** 
+Finally, I used Nmap with service detection to examine the target's externally accessible ports and identify the services running on them. The scan revealed several services associated with web hosting, email, DNS and file transfer. Service information also provided further insight into the hosting environment and its externally exposed network services.
 
-**Nmap** (`nmap -sV medirozahospital.com`, resolving to `199.188.201.16`, rDNS `server274-1.web-hosting.com`):
-
-| Port | Service | Version |
-|---|---|---|
-| 21/tcp | ftp | Pure-FTPd |
-| 25/tcp | smtp-proxy | ISP SMTP block |
-| 26/tcp | smtp | Exim smtpd 4.100.1 |
-| 53/tcp | domain | BIND (unknown banner) |
-| 80/tcp | http-proxy | HAProxy 2.0.0 or later |
-| 110/tcp | pop3 | Dovecot pop3d |
-| 143/tcp | imap | Dovecot imapd |
-| 443/tcp | ssl/http-proxy | HAProxy 2.0.0 or later |
-| 465/tcp | ssl/smtp | Exim smtpd 4.100.1 |
-| 587/tcp | smtp | Exim smtpd 4.100.1 |
-| 993/tcp | ssl/imap | Dovecot imapd |
-| 995/tcp | ssl/pop3 | Dovecot pop3d |
-
-Service Info: `Host: server274.web-hosting.com; Device: load balancer` — confirms shared cPanel-style hosting with a full mail stack alongside the web application.
+The reconnaissance findings provided an initial picture of the target's domain registration, DNS resolution, web technologies, WAF presence, HTTP security headers and exposed services. These observations helped establish the testing scope and informed the subsequent penetration-testing activities.
 
 ## 5. Activities Performed
 
@@ -128,13 +117,7 @@ All three PDFs were downloaded, completing the M1 objective.
 
 ExifTool confirmed all three PDFs used Standard V2.3 (128-bit RC4) encryption. To recover the passwords, the Networkwalks Hash Calculator / Password Cracker tool was used in place of a terminal-based cracking tool, as it offered faster recovery than running a cracker directly in the Kali terminal.
 
-To use this tool, the three PDFs first needed to be accessible on the local host machine (rather than only inside the Kali VM). The patient portal was therefore re-accessed — repeating the same SQL injection authentication bypass (`admin'-- -`) on `https://medirozahospital.com` — this time from a standard macOS browser rather than Kali's Firefox, and the three reports were re-downloaded directly to the host machine's Downloads/Documents folder. From there, the Networkwalks Password Cracker was used to recover all three passwords:
-
-| File | Patient |
-|---|---|
-| patient_report_1.pdf | S. Dlamini (LR-2024-1187) | 
-| patient_report_2.pdf | P. Reddy (LR-2024-1192) | 
-| patient_report_3.pdf | E. Thompson (LR-2024-1205) | 
+To use this tool, the three PDFs first needed to be accessible on the local host machine (rather than only inside the Kali VM). The patient portal was therefore re-accessed — repeating the same SQL injection authentication bypass (`admin'-- -`) on `https://medirozahospital.com` — this time from a standard macOS browser rather than Kali's Firefox, and the three reports were re-downloaded directly to the host machine's Downloads/Documents folder. From there, the Networkwalks Password Cracker was used to recover all three passwords.
 
 All three passwords were weak, dictionary-guessable values. Each PDF was then opened directly using its recovered password to confirm access and review its clinical content: Dlamini's report flagged HIGH Platelet Count; Reddy's Lipid Profile flagged HIGH Total Cholesterol/LDL; Thompson's FBC flagged LOW Haemoglobin, Ferritin, and Vitamin D.
 
