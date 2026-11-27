@@ -112,9 +112,9 @@ that corresponds to your MySQL server version for the right syntax to use near "
 This confirmed the login query concatenates user input directly into a SQL statement with no sanitization — a classic SQL Injection vulnerability (CWE-89). The payload `admin'-- -` was submitted in the Username field, closing the quoted string and commenting out the password check, resulting in authenticated access as `admin` with no valid password.
 
 This granted access to the "My lab reports" page, listing three password-protected patient pathology reports:
-- Pathology Report – S. Dlamini (Lab Ref LR-2024-1187, 2024-11-04)
-- Pathology Report – P. Reddy (Lab Ref LR-2024-1192, 2024-11-05)
-- Pathology Report – E. Thompson (Lab Ref LR-2024-1205, 2024-11-06)
+- Pathology Report : S. Dlamini (Lab Ref LR-2024-1187, 2024-11-04)
+- Pathology Report : P. Reddy (Lab Ref LR-2024-1192, 2024-11-05)
+- Pathology Report : E. Thompson (Lab Ref LR-2024-1205, 2024-11-06)
 
 All three PDFs were downloaded, completing the M1 objective.
 
@@ -122,7 +122,7 @@ All three PDFs were downloaded, completing the M1 objective.
 
 ExifTool confirmed all three PDFs used Standard V2.3 (128-bit RC4) encryption. To recover the passwords, the Networkwalks Hash Calculator / Password Cracker tool was used in place of a terminal-based cracking tool, as it offered faster recovery than running a cracker directly in the Kali terminal.
 
-To use this tool, the three PDFs first needed to be accessible on the local host machine (rather than only inside the Kali VM). The patient portal was therefore re-accessed — repeating the same SQL injection authentication bypass (`admin'-- -`) on `https://medirozahospital.com` — this time from a standard macOS browser rather than Kali's Firefox, and the three reports were re-downloaded directly to the host machine's Downloads/Documents folder. From there, the Networkwalks Password Cracker was used to recover all three passwords.
+To use this tool, the three PDFs first needed to be accessible on the local host machine (rather than only inside the Kali VM). The patient portal was therefore re-accessed, repeating the same SQL injection authentication bypass (`admin'-- -`) on `https://medirozahospital.com` , this time from a standard macOS browser rather than Kali's Firefox, and the three reports were re-downloaded directly to the host machine's Downloads/Documents folder. From there, the Networkwalks Password Cracker was used to recover all three passwords.
 
 All three passwords were weak, dictionary-guessable values. Each PDF was then opened directly using its recovered password to confirm access and review its clinical content: Dlamini's report flagged HIGH Platelet Count; Reddy's Lipid Profile flagged HIGH Total Cholesterol/LDL; Thompson's FBC flagged LOW Haemoglobin, Ferritin, and Vitamin D.
 
@@ -162,37 +162,37 @@ The discovery chain for this milestone — PDF metadata inspection → named int
 | 5 | Verbose application error disclosure | Raw PHP/MySQL error messages returned directly to unauthenticated users during login testing. | Reveals internal technology stack and database structure, aiding further attack planning; was the initial signal leading to the SQLi finding. | **Medium** |
 
 **Risk level key:**
-- **Critical** – severe, organisation-wide impact requiring immediate remediation.
-- **High** – significant security weakness with a clear, demonstrated path to sensitive data or unauthorized access.
-- **Medium** – moderate concern that aids attackers but is not independently exploitable to a severe outcome.
-- **Low** – limited security impact.
+- **Critical** : severe, organisation-wide impact requiring immediate remediation.
+- **High** : significant security weakness with a clear, demonstrated path to sensitive data or unauthorized access.
+- **Medium** : moderate concern that aids attackers but is not independently exploitable to a severe outcome.
+- **Low** : limited security impact.
 
-The exposed HR database backup (Finding 4) was rated **Critical** because it combined multiple categories of highly sensitive information — government ID numbers, compensation data, and corporate ownership records — in a single, unauthenticated, publicly downloadable file.
+The exposed HR database backup (Finding 4) was rated **Critical** because it combined multiple categories of highly sensitive information: government ID numbers, compensation data, and corporate ownership records, in a single, unauthenticated, publicly downloadable file.
 
 ## 7. Recommendations
 
-1. **Prevent SQL injection** — Replace all direct string-concatenated SQL queries with prepared statements / parameterized queries, particularly on the patient and staff login forms.
-2. **Harden authentication** — Implement input validation, account lockout / rate limiting, and secure (salted + hashed) password storage.
-3. **Review WAF rules** — Investigate why the LiteSpeed WAF did not flag or block the SQLi payloads, and tighten rules for authentication endpoints specifically.
-4. **Strengthen PDF password policy** — Generate strong, unique, non-dictionary passwords; consider upgrading to AES-256 rather than RC4.
-5. **Disable directory listing** — Turn off directory browsing (autoindex), particularly for legacy, backup, or staging paths such as `/old/`.
-6. **Remove and relocate backups** — Immediately remove `mediroza_db_backup_2019.sql` and similar files from the public web root. Store backups outside the web-accessible directory tree, access-restricted and encrypted at rest.
-7. **Sanitize document metadata** — Strip or review custom Author/Comment metadata fields from internally generated documents before they reach an external-facing portal.
-8. **Suppress verbose error messages** — Disable raw PHP/MySQL error display to end users in production; log errors server-side only.
-9. **Add missing security headers** — Deploy `Strict-Transport-Security`, `X-Frame-Options`, and a `Content-Security-Policy` on all application responses, not only the root page.
-10. **Review hosting architecture** — Evaluate whether sensitive patient and HR data should remain on shared, multi-service hosting versus a dedicated, isolated environment appropriate for healthcare data.
-11. **Conduct regular security assessments** — Periodically re-test the web application, authentication mechanisms, server configuration, and backup-storage practices.
-12. **Implement access monitoring** — Monitor and alert on access to sensitive files, directories, and database backups; investigate anomalous access patterns.
+1. **Prevent SQL injection** : Replace all direct string-concatenated SQL queries with prepared statements / parameterized queries, particularly on the patient and staff login forms.
+2. **Harden authentication** : Implement input validation, account lockout / rate limiting, and secure (salted + hashed) password storage.
+3. **Review WAF rules** : Investigate why the LiteSpeed WAF did not flag or block the SQLi payloads, and tighten rules for authentication endpoints specifically.
+4. **Strengthen PDF password policy**: Generate strong, unique, non-dictionary passwords; consider upgrading to AES-256 rather than RC4.
+5. **Disable directory listing** : Turn off directory browsing (autoindex), particularly for legacy, backup, or staging paths such as `/old/`.
+6. **Remove and relocate backups** : Immediately remove `mediroza_db_backup_2019.sql` and similar files from the public web root. Store backups outside the web-accessible directory tree, access-restricted and encrypted at rest.
+7. **Sanitize document metadata** : Strip or review custom Author/Comment metadata fields from internally generated documents before they reach an external-facing portal.
+8. **Suppress verbose error messages** : Disable raw PHP/MySQL error display to end users in production; log errors server-side only.
+9. **Add missing security headers** : Deploy `Strict-Transport-Security`, `X-Frame-Options`, and a `Content-Security-Policy` on all application responses, not only the root page.
+10. **Review hosting architecture** : Evaluate whether sensitive patient and HR data should remain on shared, multi-service hosting versus a dedicated, isolated environment appropriate for healthcare data.
+11. **Conduct regular security assessments** : Periodically re-test the web application, authentication mechanisms, server configuration, and backup-storage practices.
+12. **Implement access monitoring** : Monitor and alert on access to sensitive files, directories, and database backups; investigate anomalous access patterns.
 
 ## 8. Conclusion
 
 During Week 4 of my Networkwalks Cybersecurity Internship, I completed a practical penetration-testing project against the simulated Mediroza General Hospital environment, covering reconnaissance, initial access, data extraction, further data exposure, and professional reporting.
 
-Reconnaissance (WHOIS, DNS, WhatWeb, Wafw00f, cURL, Nmap) established the target's hosting environment, confirmed HTTPS enforcement, identified an active LiteSpeed WAF, and mapped the open service footprint. During M1, I identified and exploited a SQL injection vulnerability in the patient authentication mechanism to bypass login entirely — despite the WAF being active — gaining admin-level access to three confidential patient pathology reports. During M2, I cracked all three reports' weak PDF passwords using the Networkwalks Password Cracker, exposing their full clinical contents.
+Reconnaissance (WHOIS, DNS, WhatWeb, Wafw00f, cURL, Nmap) established the target's hosting environment, confirmed HTTPS enforcement, identified an active LiteSpeed WAF, and mapped the open service footprint. During M1, I identified and exploited a SQL injection vulnerability in the patient authentication mechanism to bypass login entirely, despite the WAF being active, gaining admin-level access to three confidential patient pathology reports. During M2, I cracked all three reports' weak PDF passwords using the Networkwalks Password Cracker, exposing their full clinical contents.
 
-During M3, metadata analysis of the unlocked PDFs uncovered an internal note referencing a legacy backup path, which led directly to a misconfigured, publicly accessible `/old/` directory containing a complete HR database backup — exposing the salaries, national ID numbers, and contact details of 30 staff members, along with the hospital's full shareholder ownership structure.
+During M3, metadata analysis of the unlocked PDFs uncovered an internal note referencing a legacy backup path, which led directly to a misconfigured, publicly accessible `/old/` directory containing a complete HR database backup, exposing the salaries, national ID numbers, and contact details of 30 staff members, along with the hospital's full shareholder ownership structure.
 
-Finally, I documented the findings, assessed their potential impact, and developed recommendations to address the identified weaknesses. This project reinforced how individually moderate weaknesses — a SQL error message, a weak password, a stray metadata comment — can combine into a critical, organisation-wide data breach. It also reinforced the importance of a structured testing methodology, careful evidence collection, and responsible handling of sensitive information during cybersecurity assessments.
+Finally, I documented the findings, assessed their potential impact, and developed recommendations to address the identified weaknesses. This project reinforced how individually moderate weaknesses, a SQL error message, a weak password, a stray metadata comment, can combine into a critical, organisation-wide data breach. It also reinforced the importance of a structured testing methodology, careful evidence collection, and responsible handling of sensitive information during cybersecurity assessments.
 
 ## 9. Evidences Collected
 
