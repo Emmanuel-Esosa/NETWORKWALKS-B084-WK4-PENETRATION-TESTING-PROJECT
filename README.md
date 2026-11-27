@@ -1,1 +1,304 @@
 # NETWORKWALKS-B084-WK4-PENETRATION-TESTING-PROJECT
+
+# PENETRATION TESTING REPORT
+
+## MEDIROZA GENERAL HOSPITAL – FULL PENETRATION TESTING PROJECT
+
+### W4-PM-FINAL | CYBERSECURITY | NETWORKWALKS
+
+### Project Information Details
+
+| Field | Detail |
+|---|---|
+| Pentester Name | Emmanuel-Osagie Esosa Ifeoluwa |
+| Program/Batch | Networkwalks – B084 |
+| Date | 25 November 2026 |
+| Project Week 4 | Penetration Testing Project |
+| Client/Target | Mediroza General Hospital |
+| Target Domain | [https://medirozahospital.com](https://medirozahospital.com) |
+| Testing Type | Black-box Penetration Testing |
+| Permission | Educational testing environment, as authorized by the internship |
+| Phases Covered | M1: Initial Access; M2: Data Extraction; M3: Further Data Exposure; M4: Reporting |
+| Status | Completed |
+
+---
+
+## 1. Liability Disclaimer
+
+This penetration-testing project was conducted as part of the Networkwalks Cybersecurity Internship in an educational and authorized testing environment. The activities described in this report were performed within the assigned project scope for learning and research purposes. The findings and recommendations are intended to demonstrate practical cybersecurity skills and improve understanding of common web application and infrastructure security weaknesses.
+
+This report is intended for educational and security assessment purposes only. The information contained herein should not be used to access, modify or disclose information belonging to systems without appropriate authorization. The author, instructor and Networkwalks are not responsible for unauthorized use or misuse of the techniques described in this report.
+
+## 2. Introduction
+
+This report presents the findings from the Week 4 Penetration Testing Project conducted as part of the Networkwalks Cybersecurity Internship, Batch B084. The project involved conducting a black-box penetration test against a simulated hospital environment, Mediroza General Hospital, using the assigned target domain. The main objective was to identify security weaknesses in the web application, investigate authentication mechanisms, examine protected PDF documents and identify exposed information that could affect the confidentiality of hospital records.
+
+The assessment was divided into four milestones:
+- **M1 – Initial Access:** Investigating the website's authentication mechanisms and identifying weaknesses that could allow unauthorized access to the patient portal.
+- **M2 – Data Extraction:** Examining the recovered PDF reports and investigating their password protection.
+- **M3 – Further Data Exposure:** Investigating an exposed database backup containing employee salary and shareholder information.
+- **M4 – Penetration Testing Report:** Documenting the findings, their potential impact, risk ratings and recommended security improvements.
+
+The assessment involved Kali Linux, command-line reconnaissance utilities, PDF analysis tools and MySQL/SQL backup inspection. Evidence was collected throughout the project to support the findings presented in this report.
+
+## 3. Tools Used
+
+| Tool | Purpose |
+|---|---|
+| Kali Linux | Operating system used for penetration-testing activities. |
+| WHOIS | Obtaining publicly available domain registration information. |
+| NSLookup | Used to retrieve DNS information about the target domain. |
+| WhatWeb | Identifying web technologies, server headers and redirect behaviour. |
+| Wafw00f | Used to identify whether the target website was protected by a Web Application Firewall (WAF). |
+| cURL | Inspecting raw HTTP response headers for both HTTP and HTTPS. |
+| Nmap | Discovering open ports and identifying running services. |
+| Browser (Firefox) | Accessing the target website and examining its web pages and login forms. |
+| ExifTool | Examining PDF document metadata. |
+| pdfinfo | Inspecting PDF properties and encryption information. |
+| qpdf | Removing password-based encryption from recovered PDF files. |
+| John the Ripper | Recovering PDF passwords during the assigned data extraction exercise. |
+| wget | Retrieving the exposed SQL database backup directly from the server. |
+| Claude | AI-assisted technical guidance, troubleshooting, interpretation of findings, and report documentation during the penetration testing exercise. |
+
+## 4. Scope and Methodology
+
+**Target:** `https://medirozahospital.com`. Testing was limited to the target domain only, per the Rules of Engagement: no social engineering, no denial-of-service testing, and no testing outside the agreed scope.
+
+### 4.1 Reconnaissance
+
+**WHOIS** — Domain registered via NameCheap, Inc. (created 14 Aug 2026), registrant fully redacted behind "Withheld for Privacy LLC." No useful OSINT obtained — expected and indicates good registrar-level privacy hygiene.
+
+**NSLookup** — `medirozahospital.com` → `199.188.201.16`.
+
+**WhatWeb:**
+- `http://medirozahospital.com` → `301 Moved Permanently` → redirects to HTTPS (HTTP not served directly; HTTPS correctly enforced).
+- `https://medirozahospital.com` → `403 Forbidden`, `HTTPServer[LiteSpeed]`.
+- `https://medirozahospital.com/` → `200 OK`, `HTTPServer[openresty/1.31.1.1]`, headers include `cf-edge-cache`, `content-security-policy`, `referrer-policy`.
+
+Combined with the nmap results below, this indicates the site is hosted on shared hosting (`server274-1.web-hosting.com`) behind that provider's HAProxy load-balancer layer, with LiteSpeed as the actual application web server — a shared, non-isolated hosting environment.
+
+**Wafw00f** — Site is behind a **LiteSpeed (LiteSpeed Technologies) WAF**. Notably, the SQL injection documented in Finding 1 was successfully exploited despite this WAF being active.
+
+**cURL** — `HTTP/2 200`, `server: LiteSpeed`, `x-turbo-charged-by: LiteSpeed`. No `Strict-Transport-Security`, `X-Frame-Options`, or `Content-Security-Policy` headers present on this response.
+
+**Nmap** (`nmap -sV medirozahospital.com`, resolving to `199.188.201.16`, rDNS `server274-1.web-hosting.com`):
+
+| Port | Service | Version |
+|---|---|---|
+| 21/tcp | ftp | Pure-FTPd |
+| 25/tcp | smtp-proxy | ISP SMTP block |
+| 26/tcp | smtp | Exim smtpd 4.100.1 |
+| 53/tcp | domain | BIND (unknown banner) |
+| 80/tcp | http-proxy | HAProxy 2.0.0 or later |
+| 110/tcp | pop3 | Dovecot pop3d |
+| 143/tcp | imap | Dovecot imapd |
+| 443/tcp | ssl/http-proxy | HAProxy 2.0.0 or later |
+| 465/tcp | ssl/smtp | Exim smtpd 4.100.1 |
+| 587/tcp | smtp | Exim smtpd 4.100.1 |
+| 993/tcp | ssl/imap | Dovecot imapd |
+| 995/tcp | ssl/pop3 | Dovecot pop3d |
+
+Service Info: `Host: server274.web-hosting.com; Device: load balancer` — confirms shared cPanel-style hosting with a full mail stack alongside the web application.
+
+## 5. Activities Performed
+
+### 5.1 M1 – Initial Access
+
+Reconnaissance identified two authentication entry points:
+- `/patient/login.php`
+- `/staff/login.php`
+
+A baseline request with invalid credentials returned a generic "Username not found" message. Submitting a single apostrophe (`'`) in the Username field produced a raw database error:
+
+```
+Warning: mysqli_query(): You have an error in your SQL syntax; check the manual
+that corresponds to your MySQL server version for the right syntax to use near "'" at line 1
+```
+
+This confirmed the login query concatenates user input directly into a SQL statement with no sanitization — a classic SQL Injection vulnerability (CWE-89). The payload `admin'-- -` was submitted in the Username field, closing the quoted string and commenting out the password check, resulting in authenticated access as `admin` with no valid password.
+
+This granted access to the "My lab reports" page, listing three password-protected patient pathology reports:
+- Pathology Report – S. Dlamini (Lab Ref LR-2024-1187, 2024-11-04)
+- Pathology Report – P. Reddy (Lab Ref LR-2024-1192, 2024-11-05)
+- Pathology Report – E. Thompson (Lab Ref LR-2024-1205, 2024-11-06)
+
+All three PDFs were downloaded, completing the M1 objective.
+
+### 5.2 M2 – Data Extraction
+
+ExifTool and pdfinfo confirmed all three PDFs used Standard V2.3 (128-bit RC4) encryption. John the Ripper (JTR_default_password.txt wordlist, 3,556 entries) recovered all three passwords:
+
+| File | Patient |
+|---|---|
+| patient_report_1.pdf | S. Dlamini (LR-2024-1187) | 
+| patient_report_2.pdf | P. Reddy (LR-2024-1192) | 
+| patient_report_3.pdf | E. Thompson (LR-2024-1205) | 
+
+All three passwords were weak, dictionary-guessable values. Once unlocked (via `qpdf --decrypt`), clinical content was reviewed: Dlamini's report flagged HIGH Platelet Count; Reddy's Lipid Profile flagged HIGH Total Cholesterol/LDL; Thompson's FBC flagged LOW Haemoglobin, Ferritin, and Vitamin D.
+
+### 5.3 M3 – Further Data Exposure
+
+Re-running ExifTool against the decrypted PDFs revealed custom metadata on report 3 that reports 1 and 2 didn't have:
+
+```
+Author       : j.malik
+Comments     : DB backup moved to /old before site migration, do not delete
+```
+
+This internal note, left behind unintentionally by IT staff, directly named a server path. Browsing to `https://medirozahospital.com/old/` returned a full directory listing exposing:
+
+```
+mediroza_db_backup_2019.sql   (7 KB, last modified 2026-09-04)
+```
+
+Retrieved cleanly via `wget` (HTTP 200 OK, 6,346 bytes). The dump's own header warned: *"contains confidential staff and shareholder records."* Two tables were directly relevant:
+
+**A. `staff` table** — 30 records: `id`, `full_name`, `job_title`, `department`, `email`, `phone`, `national_id` (South African ID number), `monthly_salary_zar`, `date_joined`. Salaries ranged from R19,000 to R160,000. National ID numbers alongside salary data escalate this well beyond a pay leak into identity-theft-enabling territory.
+
+**B. `shareholders` table** — 10 records: `shareholder_name`, `share_percent`, `shares_held`, `share_class`. Largest holder: Dr. Rajesh Naidoo (18%, 180,000 Ordinary shares), followed by Cedar Health Holdings (Pty) Ltd (15%), Dr. Johan van der Merwe (12%), Reddy Family Trust (11%), among others.
+
+The discovery chain for this milestone — PDF metadata inspection → named internal path → public directory listing → downloadable confidential database backup — demonstrates how a single careless internal note can cascade into a critical, organisation-wide data breach.
+
+## 6. Risk Analysis / Impact
+
+| No. | Risk / Finding | Evidence / Observation | Potential Impact | Risk Level |
+|---|---|---|---|---|
+| 1 | SQL injection in patient authentication | Raw `mysqli_query()` SQL syntax error exposed during authentication testing; confirmed exploitable via `admin'-- -` auth bypass. Exploited despite an active LiteSpeed WAF. | Allows unauthorized access to any patient account, including admin-level access; confirms the app is vulnerable to further database manipulation. | **High** |
+| 2 | Weak PDF password protection | All three recovered PDFs used Standard V2.3 (128-bit RC4) encryption with weak, dictionary-guessable passwords, cracked in minutes. | Confidential patient clinical data can be trivially recovered by anyone who obtains the file. | **High** |
+| 3 | Misconfigured directory listing (`/old/`) | The `/old/` directory returned a full, unauthenticated file index, discovered via an internal note left in PDF metadata. | Allows any visitor to browse and download files never intended for public access. | **High** |
+| 4 | Exposed HR database backup | `mediroza_db_backup_2019.sql`, publicly downloadable, containing staff (names, national IDs, salaries) and shareholder (ownership) tables. | Severe privacy violation — national ID + salary data enables identity theft and targeted fraud; exposes sensitive ownership/financial structure. | **Critical** |
+| 5 | Verbose application error disclosure | Raw PHP/MySQL error messages returned directly to unauthenticated users during login testing. | Reveals internal technology stack and database structure, aiding further attack planning; was the initial signal leading to the SQLi finding. | **Medium** |
+
+**Risk level key:**
+- **Critical** – severe, organisation-wide impact requiring immediate remediation.
+- **High** – significant security weakness with a clear, demonstrated path to sensitive data or unauthorized access.
+- **Medium** – moderate concern that aids attackers but is not independently exploitable to a severe outcome.
+- **Low** – limited security impact.
+
+The exposed HR database backup (Finding 4) was rated **Critical** because it combined multiple categories of highly sensitive information — government ID numbers, compensation data, and corporate ownership records — in a single, unauthenticated, publicly downloadable file.
+
+## 7. Recommendations
+
+1. **Prevent SQL injection** — Replace all direct string-concatenated SQL queries with prepared statements / parameterized queries, particularly on the patient and staff login forms.
+2. **Harden authentication** — Implement input validation, account lockout / rate limiting, and secure (salted + hashed) password storage.
+3. **Review WAF rules** — Investigate why the LiteSpeed WAF did not flag or block the SQLi payloads, and tighten rules for authentication endpoints specifically.
+4. **Strengthen PDF password policy** — Generate strong, unique, non-dictionary passwords; consider upgrading to AES-256 rather than RC4.
+5. **Disable directory listing** — Turn off directory browsing (autoindex), particularly for legacy, backup, or staging paths such as `/old/`.
+6. **Remove and relocate backups** — Immediately remove `mediroza_db_backup_2019.sql` and similar files from the public web root. Store backups outside the web-accessible directory tree, access-restricted and encrypted at rest.
+7. **Sanitize document metadata** — Strip or review custom Author/Comment metadata fields from internally generated documents before they reach an external-facing portal.
+8. **Suppress verbose error messages** — Disable raw PHP/MySQL error display to end users in production; log errors server-side only.
+9. **Add missing security headers** — Deploy `Strict-Transport-Security`, `X-Frame-Options`, and a `Content-Security-Policy` on all application responses, not only the root page.
+10. **Review hosting architecture** — Evaluate whether sensitive patient and HR data should remain on shared, multi-service hosting versus a dedicated, isolated environment appropriate for healthcare data.
+11. **Conduct regular security assessments** — Periodically re-test the web application, authentication mechanisms, server configuration, and backup-storage practices.
+12. **Implement access monitoring** — Monitor and alert on access to sensitive files, directories, and database backups; investigate anomalous access patterns.
+
+## 8. Conclusion
+
+During Week 4 of my Networkwalks Cybersecurity Internship, I completed a practical penetration-testing project against the simulated Mediroza General Hospital environment, covering reconnaissance, initial access, data extraction, further data exposure, and professional reporting.
+
+Reconnaissance (WHOIS, DNS, WhatWeb, Wafw00f, cURL, Nmap) established the target's hosting environment, confirmed HTTPS enforcement, identified an active LiteSpeed WAF, and mapped the open service footprint. During M1, I identified and exploited a SQL injection vulnerability in the patient authentication mechanism to bypass login entirely — despite the WAF being active — gaining admin-level access to three confidential patient pathology reports. During M2, I cracked all three reports' weak PDF passwords using John the Ripper, exposing their full clinical contents.
+
+During M3, metadata analysis of the unlocked PDFs uncovered an internal note referencing a legacy backup path, which led directly to a misconfigured, publicly accessible `/old/` directory containing a complete HR database backup — exposing the salaries, national ID numbers, and contact details of 30 staff members, along with the hospital's full shareholder ownership structure.
+
+Finally, I documented the findings, assessed their potential impact, and developed recommendations to address the identified weaknesses. This project reinforced how individually moderate weaknesses — a SQL error message, a weak password, a stray metadata comment — can combine into a critical, organisation-wide data breach. It also reinforced the importance of a structured testing methodology, careful evidence collection, and responsible handling of sensitive information during cybersecurity assessments.
+
+## 9. Evidences Collected
+
+### M1 – Initial Access
+
+Reconnaissance output.
+
+<img width="1440" height="774" alt="whois" src="https://github.com/user-attachments/assets/5ffdd597-9486-4f0c-a0aa-bd84d9542db9" />
+
+<img width="1430" height="240" alt="nslookup" src="https://github.com/user-attachments/assets/71557f15-4b3a-4868-a535-c5332afcfba8" />
+
+<img width="1428" height="231" alt="whatweb" src="https://github.com/user-attachments/assets/764eb7be-3264-4688-b64b-8e2bf342b8bf" />
+
+<img width="1426" height="342" alt="wafwoof" src="https://github.com/user-attachments/assets/d7748f63-97c1-4348-b0a1-757481eab3e9" />
+
+<img width="1433" height="278" alt="curl" src="https://github.com/user-attachments/assets/4cc4a3c2-8753-495b-8da4-e2f7a5bc5db9" />
+
+<img width="1437" height="554" alt="nmap" src="https://github.com/user-attachments/assets/eda1b735-c227-4eb7-a162-dd2cd10c1cdb" />
+
+
+Single-quote test triggering SQL syntax error.
+
+<img width="1427" height="780" alt="Single quote &#39; test login" src="https://github.com/user-attachments/assets/2b43b741-b3b3-48c8-8a5f-2e0bd0b1a7a1" />
+
+
+Successful authentication bypass — patient portal logged in.
+
+<img width="1440" height="900" alt="Patient portal" src="https://github.com/user-attachments/assets/611f2f52-e913-449e-b9d4-4adc1deaa5b3" />
+
+
+### M2 – Data Extraction
+
+Patient reports 1, 2 and 3 — recovered password answers.
+
+<img width="1440" height="900" alt="Patient report 1 pdf password cracked" src="https://github.com/user-attachments/assets/31d74a56-6a54-4a1e-88ab-c3f345237ed2" />
+
+<img width="1440" height="900" alt="patient report 2 pdf password cracked" src="https://github.com/user-attachments/assets/f139dc2b-e6b8-44bd-9043-82429e9f5be7" />
+
+<img width="1440" height="900" alt="patient report 3 pdf password cracked" src="https://github.com/user-attachments/assets/e1faa4e4-7926-48c6-b0a2-5413fcd30fa0" />
+
+
+Patient reports 1, 2 and 3 — opened/unlocked with recovered passwords.
+
+<img width="624" height="877" alt="patient report 1 opened" src="https://github.com/user-attachments/assets/e5166497-f357-4868-bd99-51e0d48eaecd" />
+
+<img width="624" height="877" alt="patient report 2 pdf opened" src="https://github.com/user-attachments/assets/2440ba51-58e0-4e1f-9413-5a031338b66b" />
+
+<img width="624" height="877" alt="patient report 3 pdf cracked" src="https://github.com/user-attachments/assets/46df5bc5-c8ba-4994-8948-e700a2de89cf" />
+
+
+ExifTool metadata examination while PDFs were still encrypted.
+
+<img width="1440" height="774" alt="exiftool command on encrypted pdfs metadata examination" src="https://github.com/user-attachments/assets/6b7c2082-d70b-40bc-81cc-aa02ee142e19" />
+
+
+Installing qpdf.
+
+<img width="1440" height="774" alt="installing qpdf to dencrypt the pdfs" src="https://github.com/user-attachments/assets/ed1a499f-62ed-4708-9425-801e16a1f14f" />
+
+
+qpdf decrypting the PDFs, with ExifTool then run on the unlocked copies.
+
+<img width="1440" height="774" alt="qpdf deencrypting end exiftool for metadata" src="https://github.com/user-attachments/assets/088337af-8f2e-419e-b86c-4afe50286ec9" />
+
+
+ExifTool metadata on report 3 — the lead: `Author: j.malik` and the `/old` migration note.
+
+<img width="1440" height="774" alt="exiftool meta data examination for patient report 3 showing author name and old path" src="https://github.com/user-attachments/assets/a7f53612-51f9-4a34-8d7a-72a2c709c7ca" />
+
+
+### M3 – Further Data Exposure
+
+Index of `/old/` directory listing.
+
+<img width="1440" height="737" alt="index of old file path" src="https://github.com/user-attachments/assets/c7f87d02-7c82-46cb-b6ce-81e6bed30f48" />
+
+
+Sensitive data exposed after opening the backup file.
+
+<img width="1440" height="774" alt="sensitive data exposed after clicking on file from old path" src="https://github.com/user-attachments/assets/509bfcb8-3e9e-42ca-9eb0-c1cccb531e32" />
+
+<img width="1440" height="774" alt="continuation of exposed data" src="https://github.com/user-attachments/assets/3781bf69-1a1c-4986-82da-04a8e77bc14b" />
+
+<img width="1440" height="774" alt="last part of eposed data" src="https://github.com/user-attachments/assets/4e2f990d-5a68-4298-bf1b-0203f5c8a7f4" />
+
+---
+
+END OF REPORT
+
+## Author
+
+**Emmanuel-Osagie Esosa Ifeoluwa*
+Cybersecurity Intern, Batch B084
+Networkwalks Academy
+
+LinkedIn: [https://www.linkedin.com/in/esosa-ifeoluwa-emmanuel-4b2364349]
+
+
+
+| Project: | Week 4 – Penetration Testing Project |
+| Organization: | Networkwalks |
