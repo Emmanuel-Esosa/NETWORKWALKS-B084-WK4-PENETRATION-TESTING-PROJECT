@@ -286,13 +286,10 @@ END OF REPORT
 
 ## Author
 
-**Emmanuel-Osagie Esosa Ifeoluwa*
+**Emmanuel-Osagie Esosa Ifeoluwa**
 Cybersecurity Intern, Batch B084
 Networkwalks Academy
 
 LinkedIn: [https://www.linkedin.com/in/esosa-ifeoluwa-emmanuel-4b2364349]
 
 
-
-| Project: | Week 4 – Penetration Testing Project |
-| Organization: | Networkwalks |
