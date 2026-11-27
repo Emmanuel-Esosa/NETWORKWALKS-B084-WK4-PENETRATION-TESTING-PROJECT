@@ -220,14 +220,14 @@ Single-quote test triggering SQL syntax error.
 <img width="1427" height="780" alt="Single quote &#39; test login" src="https://github.com/user-attachments/assets/2b43b741-b3b3-48c8-8a5f-2e0bd0b1a7a1" />
 
 
-Successful authentication bypass — patient portal logged in.
+Successful authentication bypass : patient portal logged in.
 
 <img width="1440" height="900" alt="Patient portal" src="https://github.com/user-attachments/assets/611f2f52-e913-449e-b9d4-4adc1deaa5b3" />
 
 
 ### M2 – Data Extraction
 
-Patient reports 1, 2 and 3 — recovered password answers.
+Patient reports 1, 2 and 3 : recovered password answers.
 
 <img width="1440" height="900" alt="Patient report 1 pdf password cracked" src="https://github.com/user-attachments/assets/31d74a56-6a54-4a1e-88ab-c3f345237ed2" />
 
@@ -236,7 +236,7 @@ Patient reports 1, 2 and 3 — recovered password answers.
 <img width="1440" height="900" alt="patient report 3 pdf password cracked" src="https://github.com/user-attachments/assets/e1faa4e4-7926-48c6-b0a2-5413fcd30fa0" />
 
 
-Patient reports 1, 2 and 3 — opened/unlocked with recovered passwords.
+Patient reports 1, 2 and 3 : opened/unlocked with recovered passwords.
 
 <img width="624" height="877" alt="patient report 1 opened" src="https://github.com/user-attachments/assets/e5166497-f357-4868-bd99-51e0d48eaecd" />
 
