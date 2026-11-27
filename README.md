@@ -55,7 +55,7 @@ The assessment involved Kali Linux, command-line reconnaissance utilities, PDF a
 | Browser (Firefox, Kali) | Accessing the target website, examining its web pages and login forms, and performing the SQL injection authentication bypass. |
 | Browser (macOS) | Re-accessing the patient portal to re-download the recovered PDFs directly to the host machine, for faster password recovery via the Networkwalks Password Cracker. |
 | ExifTool | Examining PDF document metadata. |
-| Networkwalks Hash Calculator / Password Cracker | Recovering the passwords protecting all three patient lab-report PDFs. |
+| Networkwalks Hash Calculator and Password Cracker | Recovering the passwords protecting all three patient lab-report PDFs. |
 | qpdf | Removing password-based encryption from the recovered PDF files, to allow full metadata inspection via ExifTool. |
 | wget | Retrieving the exposed SQL database backup directly from the server. |
 | Claude | AI-assisted technical guidance, troubleshooting, interpretation of findings, and report documentation during the penetration testing exercise. |
@@ -74,7 +74,7 @@ I used several tools in Kali Linux, including WHOIS, NSLookup, WhatWeb, Wafw00f,
 
 I first used WHOIS to obtain publicly available domain registration information. The results showed that the domain was registered through NameCheap, Inc., while the registrant's details were redacted through a privacy protection service. No useful registrant information was obtained from the lookup.
 
-**NSLookup** 
+**NSLookup**:
 
 I then used NSLookup to resolve the target domain to its corresponding IP address. The query successfully returned an IP address, establishing the network address associated with the domain.
 
@@ -122,7 +122,7 @@ All three PDFs were downloaded, completing the M1 objective.
 
 ### 5.2 M2 – Data Extraction
 
-ExifTool confirmed all three PDFs used Standard V2.3 (128-bit RC4) encryption. To recover the passwords, the Networkwalks Hash Calculator / Password Cracker tool was used in place of a terminal-based cracking tool, as it offered faster recovery than running a cracker directly in the Kali terminal.
+ExifTool confirmed all three PDFs used Standard V2.3 (128-bit RC4) encryption. To recover the passwords, the Networkwalks Hash Calculator and Password Cracker tool was used in place of a terminal-based cracking tool, as it offered faster recovery than running a cracker directly in the Kali terminal.
 
 To use this tool, the three PDFs first needed to be accessible on the local host machine (rather than only inside the Kali VM). The patient portal was therefore re-accessed, repeating the same SQL injection authentication bypass (`admin'-- -`) on `https://medirozahospital.com` , this time from a standard macOS browser rather than Kali's Firefox, and the three reports were re-downloaded directly to the host machine's Downloads/Documents folder. From there, the Networkwalks Password Cracker was used to recover all three passwords.
 
