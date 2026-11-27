@@ -73,7 +73,9 @@ I used several tools in Kali Linux, including WHOIS, NSLookup, WhatWeb, Wafw00f,
 **WHOIS**:
 
 I first used WHOIS to obtain publicly available domain registration information. The results showed that the domain was registered through NameCheap, Inc., while the registrant's details were redacted through a privacy protection service. No useful registrant information was obtained from the lookup.
+
 **NSLookup** 
+
 I then used NSLookup to resolve the target domain to its corresponding IP address. The query successfully returned an IP address, establishing the network address associated with the domain.
 
 **WhatWeb:**
@@ -126,7 +128,7 @@ To use this tool, the three PDFs first needed to be accessible on the local host
 
 All three passwords were weak, dictionary-guessable values. Each PDF was then opened directly using its recovered password to confirm access and review its clinical content: Dlamini's report flagged HIGH Platelet Count; Reddy's Lipid Profile flagged HIGH Total Cholesterol/LDL; Thompson's FBC flagged LOW Haemoglobin, Ferritin, and Vitamin D.
 
-Separately, back on the Kali machine, `qpdf --decrypt` was used to strip the encryption from each PDF (using the same recovered passwords) so that ExifTool could be run against fully unlocked copies and extract their complete internal metadata — this is what surfaced the Finding 3 lead described below.
+Separately, back on the Kali machine, `qpdf --decrypt` was used to strip the encryption from each PDF (using the same recovered passwords) so that ExifTool could be run against fully unlocked copies and extract their complete internal metadata, this is what surfaced the Finding 3 lead described below.
 
 ### 5.3 M3 – Further Data Exposure
 
@@ -145,11 +147,11 @@ mediroza_db_backup_2019.sql   (7 KB, last modified 2026-09-04)
 
 Retrieved cleanly via `wget` (HTTP 200 OK, 6,346 bytes). The dump's own header warned: *"contains confidential staff and shareholder records."* Two tables were directly relevant:
 
-**A. `staff` table** — 30 records: `id`, `full_name`, `job_title`, `department`, `email`, `phone`, `national_id` (South African ID number), `monthly_salary_zar`, `date_joined`. Salaries ranged from R19,000 to R160,000. National ID numbers alongside salary data escalate this well beyond a pay leak into identity-theft-enabling territory.
+**A. `staff` table** : 30 records: `id`, `full_name`, `job_title`, `department`, `email`, `phone`, `national_id` (South African ID number), `monthly_salary_zar`, `date_joined`. Salaries ranged from R19,000 to R160,000. National ID numbers alongside salary data escalate this well beyond a pay leak into identity-theft-enabling territory.
 
-**B. `shareholders` table** — 10 records: `shareholder_name`, `share_percent`, `shares_held`, `share_class`. Largest holder: Dr. Rajesh Naidoo (18%, 180,000 Ordinary shares), followed by Cedar Health Holdings (Pty) Ltd (15%), Dr. Johan van der Merwe (12%), Reddy Family Trust (11%), among others.
+**B. `shareholders` table** : 10 records: `shareholder_name`, `share_percent`, `shares_held`, `share_class`. Largest holder: Dr. Rajesh Naidoo (18%, 180,000 Ordinary shares), followed by Cedar Health Holdings (Pty) Ltd (15%), Dr. Johan van der Merwe (12%), Reddy Family Trust (11%), among others.
 
-The discovery chain for this milestone — PDF metadata inspection → named internal path → public directory listing → downloadable confidential database backup — demonstrates how a single careless internal note can cascade into a critical, organisation-wide data breach.
+The discovery chain for this milestone: PDF metadata inspection → named internal path → public directory listing → downloadable confidential database backup — demonstrates how a single careless internal note can cascade into a critical, organisation-wide data breach.
 
 ## 6. Risk Analysis / Impact
 
